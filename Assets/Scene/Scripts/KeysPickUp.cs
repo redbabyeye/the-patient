@@ -1,48 +1,46 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class KeysPickUp : MonoBehaviour
 {
     private bool inReach;
+    private bool collected;
     public GameObject pickUpText;
     public AudioSource pickUpSound;
 
-    void Start()
+    private void Start()
     {
-        inReach = false;
-        pickUpText.SetActive(false);
+        if (pickUpText != null) pickUpText.SetActive(false);
     }
 
-    void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.CompareTag("Reach"))
+        if (!collected && other.CompareTag("Reach"))
         {
             inReach = true;
-            pickUpText.SetActive(true);
+            if (pickUpText != null) pickUpText.SetActive(true);
         }
     }
 
-    void OnTriggerExit(Collider other)
+    private void OnTriggerExit(Collider other)
     {
-        if (other.gameObject.CompareTag("Reach"))
+        if (other.CompareTag("Reach"))
         {
             inReach = false;
-            pickUpText.SetActive(false);
+            if (pickUpText != null) pickUpText.SetActive(false);
         }
     }
 
-
-
-    void Update()
+    private void Update()
     {
-        if (Input.GetButtonDown("Interact") && inReach)
-        {
-            pickUpSound.Play();
-            PlayerInventory.Instance.AddKey();
-            inReach = false;
-            pickUpText.SetActive(false);
-            Destroy(gameObject); 
-        }
+        if (collected || !inReach || !Input.GetButtonDown("Interact") || PlayerInventory.Instance == null)
+            return;
+
+        collected = true;
+        inReach = false;
+        PlayerInventory.Instance.AddKey();
+        if (pickUpText != null) pickUpText.SetActive(false);
+        if (pickUpSound != null && pickUpSound.clip != null)
+            AudioSource.PlayClipAtPoint(pickUpSound.clip, transform.position, pickUpSound.volume);
+        Destroy(gameObject);
     }
 }
