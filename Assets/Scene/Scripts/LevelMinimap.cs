@@ -31,7 +31,6 @@ public sealed class LevelMinimap : MonoBehaviour
     }
 
     private readonly List<Marker> markers = new List<Marker>();
-    private readonly List<Rect> usedLabels = new List<Rect>();
     private readonly RaycastHit[] visibilityHits = new RaycastHit[24];
     private Transform player;
     private Camera playerCamera;
@@ -40,7 +39,11 @@ public sealed class LevelMinimap : MonoBehaviour
     private bool gameplayScene;
     private bool expanded;
     private bool firstLevel;
-    private GUIStyle title, small, markerText, hintText;
+    private GUIStyle title, small, hintText;
+    private Texture2D playerArrow;
+    private int arrowHeading = -1;
+    private const int ArrowSize = 24;
+    private const int ArrowSteps = 72;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Bootstrap()
@@ -68,6 +71,7 @@ public sealed class LevelMinimap : MonoBehaviour
         if (instance != this) return;
         SceneManager.sceneLoaded -= OnSceneLoaded;
         ReleasePlan();
+        if (playerArrow != null) Destroy(playerArrow);
         instance = null;
     }
 
@@ -318,8 +322,6 @@ public sealed class LevelMinimap : MonoBehaviour
         if (title != null) return;
         title = Style(16, PlayerColor, true);
         small = Style(12, new Color(0.78f, 0.85f, 0.85f), false);
-        markerText = Style(10, Color.white, true);
-        markerText.alignment = TextAnchor.MiddleCenter;
         hintText = Style(15, Color.white, true);
         hintText.alignment = TextAnchor.MiddleCenter;
     }
@@ -350,8 +352,10 @@ public sealed class LevelMinimap : MonoBehaviour
         Fill(new Rect(x, y, side + 20, side + 69), Panel);
         GUI.Label(new Rect(x + 10, y + 6, side, 22), "КАРТА  /  M", title);
         DrawPlan(new Rect(x + 10, y + 30, side, side));
-        GUI.Label(new Rect(x + 10, y + side + 34, side, 15), "K — ключ   B — батарея", small);
-        GUI.Label(new Rect(x + 10, y + side + 49, side, 16), "D — дверь   X — выход", small);
+        Legend(x + 10, y + side + 34, KeyColor, "Ключ");
+        Legend(x + 91, y + side + 34, BatteryColor, "Батарейка");
+        Legend(x + 10, y + side + 49, DoorColor, "Дверь");
+        Legend(x + 91, y + side + 49, ExitColor, "Выход");
     }
 
     private void DrawLargeMap(float width, float height)
@@ -368,10 +372,10 @@ public sealed class LevelMinimap : MonoBehaviour
 
         float left = x + side + 28;
         GUI.Label(new Rect(left, y + 42, 220, 22), "ОБОЗНАЧЕНИЯ", title);
-        Legend(left, y + 75, KeyColor, "K — ключ");
-        Legend(left, y + 100, BatteryColor, "B — батарейка");
-        Legend(left, y + 125, DoorColor, "D — дверь");
-        Legend(left, y + 150, ExitColor, "X — выход");
+        Legend(left, y + 75, KeyColor, "Ключ");
+        Legend(left, y + 100, BatteryColor, "Батарейка");
+        Legend(left, y + 125, DoorColor, "Дверь");
+        Legend(left, y + 150, ExitColor, "Выход");
         Legend(left, y + 175, PlayerColor, "Ты / направление");
         GUI.Label(new Rect(left, y + 210, 218, 18), "Вверх карты: +Z", small);
         GUI.Label(new Rect(left, y + 230, 218, 18), "Вправо карты: +X", small);
@@ -386,7 +390,7 @@ public sealed class LevelMinimap : MonoBehaviour
             {
                 float distance = Vector3.Distance(p, nearest.Position);
                 GUI.Label(new Rect(left, y + 290, 218, 18),
-                    "Ближайший предмет: " + nearest.label, small);
+                    "Ближайший: " + (nearest.kind == Kind.Key ? "ключ" : "батарейка"), small);
                 GUI.Label(new Rect(left, y + 309, 218, 18),
                     "По прямой: " + Mathf.RoundToInt(distance) + " ед.", small);
             }
@@ -437,62 +441,82 @@ public sealed class LevelMinimap : MonoBehaviour
     private void DrawPlan(Rect map)
     {
         GUI.DrawTexture(map, plan, ScaleMode.StretchToFill);
-        usedLabels.Clear();
+        float markerSize = expanded ? 9f : 7f;
         foreach (Marker marker in markers)
         {
             if (!marker.Alive) continue;
             Vector2 point = Project(marker.Position, map);
-            Color color = MarkerColor(marker.kind);
-            Fill(new Rect(point.x - 3, point.y - 3, 6, 6), color);
-            DrawMarkerLabel(map, point, marker.label, color);
+            DrawMapMarker(map, point, markerSize, MarkerColor(marker.kind));
         }
 
         if (player == null) return;
+
+        // A pre-rasterized icon avoids RotateAroundPivot interacting with the
+        // scaled IMGUI matrix. Its centre never moves when the camera rotates.
         Vector2 center = Project(player.position, map);
-        Vector3 forward = playerCamera != null ? playerCamera.transform.forward : player.forward;
-        Vector2 direction = new Vector2(forward.x, -forward.z);
-        if (direction.sqrMagnitude < 0.001f) direction = Vector2.up;
-        else direction.Normalize();
-        Vector2 perpendicular = new Vector2(-direction.y, direction.x);
-        Vector2 tip = center + direction * 10f;
-        Line(tip, center - direction * 5f + perpendicular * 5f, PlayerColor, 2f);
-        Line(tip, center - direction * 5f - perpendicular * 5f, PlayerColor, 2f);
-        Fill(new Rect(center.x - 3, center.y - 3, 6, 6), PlayerColor);
+        float iconSize = expanded ? 19f : 15f;
+        float half = iconSize * 0.5f;
+        center.x = Mathf.Clamp(center.x, map.xMin + half, map.xMax - half);
+        center.y = Mathf.Clamp(center.y, map.yMin + half, map.yMax - half);
+        Transform view = playerCamera != null ? playerCamera.transform : player;
+        int heading = Mathf.RoundToInt(view.eulerAngles.y / 360f * ArrowSteps) % ArrowSteps;
+        UpdateArrow(heading);
+        GUI.DrawTexture(new Rect(center.x - half, center.y - half, iconSize, iconSize),
+            playerArrow, ScaleMode.StretchToFill, true);
     }
 
-    private void DrawMarkerLabel(Rect map, Vector2 point, string label, Color color)
+    private static void DrawMapMarker(Rect map, Vector2 point, float size, Color color)
     {
-        const float w = 22f, h = 14f;
-        Rect chosen = new Rect(point.x + 5, point.y - 15, w, h);
-        for (int i = 0; i < 8; i++)
+        float half = size * 0.5f;
+        point.x = Mathf.Clamp(point.x, map.xMin + half + 1f, map.xMax - half - 1f);
+        point.y = Mathf.Clamp(point.y, map.yMin + half + 1f, map.yMax - half - 1f);
+        Fill(new Rect(point.x - half - 1f, point.y - half - 1f, size + 2f, size + 2f),
+            new Color(0.02f, 0.035f, 0.04f, 1f));
+        Fill(new Rect(point.x - half, point.y - half, size, size), color);
+    }
+
+    private void UpdateArrow(int heading)
+    {
+        if (playerArrow == null)
         {
-            float sign = i % 2 == 0 ? 1 : -1;
-            float offset = (i / 2) * 12f;
-            Rect candidate = new Rect(sign > 0 ? point.x + 5 : point.x - w - 5,
-                point.y - 15 + offset, w, h);
-            candidate.x = Mathf.Clamp(candidate.x, map.xMin, map.xMax - w);
-            candidate.y = Mathf.Clamp(candidate.y, map.yMin, map.yMax - h);
-            chosen = candidate;
-            bool overlaps = false;
-            foreach (Rect occupied in usedLabels)
-                if (occupied.Overlaps(candidate)) { overlaps = true; break; }
-            if (!overlaps) break;
+            playerArrow = new Texture2D(ArrowSize, ArrowSize, TextureFormat.RGBA32, false);
+            playerArrow.name = "Minimap player arrow";
+            playerArrow.filterMode = FilterMode.Bilinear;
+            playerArrow.wrapMode = TextureWrapMode.Clamp;
+            arrowHeading = -1;
         }
-        usedLabels.Add(chosen);
-        Line(point, chosen.center, color, 1f);
-        Fill(chosen, new Color(0.02f, 0.035f, 0.04f, 0.9f));
-        markerText.normal.textColor = color;
-        GUI.Label(chosen, label, markerText);
-    }
 
-    private static void Line(Vector2 a, Vector2 b, Color color, float thickness)
-    {
-        Vector2 delta = b - a;
-        if (delta.sqrMagnitude < 0.01f) return;
-        Matrix4x4 old = GUI.matrix;
-        GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, a);
-        Fill(new Rect(a.x, a.y - thickness * 0.5f, delta.magnitude, thickness), color);
-        GUI.matrix = old;
+        if (arrowHeading == heading) return;
+        arrowHeading = heading;
+
+        float angle = heading * (Mathf.PI * 2f / ArrowSteps);
+        // Texture Y increases upward; +Z on the map is up.
+        Vector2 forward = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle));
+        Vector2 right = new Vector2(forward.y, -forward.x);
+        Color32[] pixels = new Color32[ArrowSize * ArrowSize];
+        float center = (ArrowSize - 1) * 0.5f;
+
+        for (int y = 0; y < ArrowSize; y++)
+        {
+            for (int x = 0; x < ArrowSize; x++)
+            {
+                Vector2 offset = new Vector2(x - center, y - center);
+                float longitudinal = Vector2.Dot(offset, forward);
+                float lateral = Mathf.Abs(Vector2.Dot(offset, right));
+                float outlineWidth = (9f - longitudinal) * 0.48f;
+                bool outline = longitudinal >= -7f && longitudinal <= 9f
+                    && lateral <= outlineWidth;
+                float innerWidth = (7f - longitudinal) * 0.43f;
+                bool inner = longitudinal >= -5f && longitudinal <= 7f
+                    && lateral <= innerWidth;
+
+                if (inner) pixels[y * ArrowSize + x] = new Color32(245, 255, 255, 255);
+                else if (outline) pixels[y * ArrowSize + x] = new Color32(7, 12, 14, 255);
+            }
+        }
+
+        playerArrow.SetPixels32(pixels);
+        playerArrow.Apply(false, false);
     }
 
     private void DrawNearbyHints(float scale)
@@ -512,7 +536,7 @@ public sealed class LevelMinimap : MonoBehaviour
             if (!Visible(marker, delta, distance)) continue;
 
             Vector2 point = new Vector2(screen.x / scale, (Screen.height - screen.y) / scale);
-            string label = marker.label + (marker.kind == Kind.Key ? "  Ключ" : "  Батарейка");
+            string label = marker.kind == Kind.Key ? "Ключ" : "Батарейка";
             Rect rect = new Rect(point.x - 65f, point.y - 28f, 130f, 23f);
             Fill(rect, Panel);
             hintText.normal.textColor = MarkerColor(marker.kind);
