@@ -1,10 +1,9 @@
 using UnityEngine;
-using TMPro;
 
+// Kept as Test to preserve existing scene script references.
 public class Test : MonoBehaviour
 {
-    private bool isDoorOpen = false;
-
+    private bool isDoorOpen;
     public GameObject pickUpText;
     public GameObject noKeyText;
 
@@ -12,67 +11,57 @@ public class Test : MonoBehaviour
     private Quaternion openRotation;
     public float openAngle = 90f;
     public float openSpeed = 2f;
-    private Transform doorPivot;
-    private Transform player;
     public float interactionDistance = 3f;
 
-    void Awake()
+    private Transform doorPivot;
+    private Camera playerCamera;
+
+    private void Awake()
     {
-        doorPivot = transform.parent;
+        doorPivot = transform.parent != null ? transform.parent : transform;
         closedRotation = doorPivot.rotation;
-        openRotation = Quaternion.Euler(doorPivot.eulerAngles + new Vector3(0, openAngle, 0));
+        openRotation = Quaternion.Euler(doorPivot.eulerAngles + new Vector3(0f, openAngle, 0f));
+    }
 
-        player = Camera.main?.transform;
-        if (player == null)
+    private void Start()
+    {
+        playerCamera = Camera.main;
+        HideHints();
+    }
+
+    private bool IsLookingAtDoor()
+    {
+        if (playerCamera == null) playerCamera = Camera.main;
+        if (playerCamera == null) return false;
+        RaycastHit hit;
+        if (!Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
+            out hit, interactionDistance, ~0, QueryTriggerInteraction.Ignore)) return false;
+        return hit.transform == transform || hit.transform.IsChildOf(doorPivot);
+    }
+
+    private void Update()
+    {
+        bool canInteract = !isDoorOpen && IsLookingAtDoor();
+        if (pickUpText != null) pickUpText.SetActive(canInteract);
+        if (noKeyText != null)
+            noKeyText.SetActive(canInteract && (PlayerInventory.Instance == null || PlayerInventory.Instance.keys <= 0));
+
+        if (canInteract && Input.GetButtonDown("Interact")
+            && PlayerInventory.Instance != null && PlayerInventory.Instance.UseKey())
         {
-            Debug.LogError("Main Camera не найдена!");
-        }
-    }
-
-        void Start()
-    {
-        pickUpText.SetActive(false);
-        noKeyText.SetActive(false);
-    }
-
-    void OnMouseOver()
-    {
-        float distance = Vector3.Distance(transform.position, player.position);
-        if (distance <= interactionDistance)
-        {
-            if (!isDoorOpen)
-            {
-                pickUpText.SetActive(true);
-                if (PlayerInventory.Instance.keys == 0)
-                {
-                    noKeyText.SetActive(true);
-                }
-            }
-
-        }
-    }
-
-    void OnMouseExit()
-    {
-        pickUpText.SetActive(false);
-        noKeyText.SetActive(false);
-    }
-
-    void Update()
-    {
-        if (Input.GetButtonDown("Interact"))
-        {
-            float distance = Vector3.Distance(transform.position, player.position);
-            if (distance <= interactionDistance && PlayerInventory.Instance.keys > 0 && !isDoorOpen)
-            {
-                isDoorOpen = true;
-                PlayerInventory.Instance.keys--;
-                PlayerInventory.Instance.UpdateKeyText();
-                Debug.Log("Дверь открыта! Осталось ключей: " + PlayerInventory.Instance.keys);
-            }
+            isDoorOpen = true;
+            HideHints();
         }
 
-        Quaternion targetRotation = isDoorOpen ? openRotation : closedRotation;
-        doorPivot.rotation = Quaternion.Lerp(doorPivot.rotation, targetRotation, Time.deltaTime * openSpeed);
+        doorPivot.rotation = Quaternion.Lerp(doorPivot.rotation,
+            isDoorOpen ? openRotation : closedRotation, Time.deltaTime * Mathf.Max(0f, openSpeed));
+    }
+
+    private void OnDisable() { HideHints(); }
+
+    private void HideHints()
+    {
+        if (pickUpText != null) pickUpText.SetActive(false);
+        if (noKeyText != null) noKeyText.SetActive(false);
     }
 }
