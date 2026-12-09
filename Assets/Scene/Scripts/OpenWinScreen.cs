@@ -1,50 +1,48 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class OpenWinScreen : MonoBehaviour
 {
-    private Transform player;
+    private Camera playerCamera;
+    private bool completed;
     public float interactionDistance = 3f;
-    private bool isDoorOpen = false;
     public GameObject pickUpText;
     public GameObject winMenu;
     public SFPSC_FPSCamera camera;
 
-    void Start()
+    private void Start()
     {
-        player = Camera.main.transform;
-        pickUpText.SetActive(false);
+        playerCamera = Camera.main;
+        if (pickUpText != null) pickUpText.SetActive(false);
     }
 
-
-    void OnMouseOver()
+    private void Update()
     {
-        float distance = Vector3.Distance(transform.position, player.position);
-        if (distance <= interactionDistance)
-        {
-            if (!isDoorOpen)
-            {
-                pickUpText.SetActive(true);
+        bool lookingAtExit = !completed && IsLookingAtExit();
+        if (pickUpText != null) pickUpText.SetActive(lookingAtExit);
+        if (!lookingAtExit || !(Input.GetKeyDown(KeyCode.E) || Input.GetButtonDown("Interact"))) return;
+        if (winMenu == null) return;
 
-            }
-            if (Input.GetKeyDown(KeyCode.E))
-            {
-                if (winMenu != null)
-                {
-                    winMenu.SetActive(true); 
-                    Time.timeScale = 0f;     
-                    Cursor.lockState = CursorLockMode.None; 
-                    Cursor.visible = true;
-                    camera.LockCamera();
-                }
-            }
-
-        }
+        completed = true;
+        if (pickUpText != null) pickUpText.SetActive(false);
+        winMenu.SetActive(true);
+        Time.timeScale = 0f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (camera != null) camera.LockCamera();
     }
 
-    void OnMouseExit()
+    private bool IsLookingAtExit()
     {
-        pickUpText.SetActive(false);
+        if (playerCamera == null) playerCamera = Camera.main;
+        if (playerCamera == null) return false;
+        RaycastHit hit;
+        if (!Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
+            out hit, interactionDistance, ~0, QueryTriggerInteraction.Ignore)) return false;
+        return hit.transform == transform || hit.transform.IsChildOf(transform);
+    }
+
+    private void OnDisable()
+    {
+        if (pickUpText != null) pickUpText.SetActive(false);
     }
 }

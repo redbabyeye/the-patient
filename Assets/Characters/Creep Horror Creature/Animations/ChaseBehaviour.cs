@@ -1,40 +1,56 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
 public class ChaseBehaviour : StateMachineBehaviour
 {
     private Transform player;
-    NavMeshAgent agent;
-    private float attackRange = 6;
-    private float chaseRange = 20;
-    
-    override public void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    private NavMeshAgent agent;
+    private float lostSightTimer;
+    private Vector3 lastKnownPosition;
+    private const float AttackRange = 3f;
+    private const float ChaseRange = 24f;
+    private const float SearchDuration = 5f;
+
+    public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
         agent = animator.GetComponent<NavMeshAgent>();
-
-        player = GameObject.FindGameObjectWithTag("Player").transform;
+        GameObject target = GameObject.FindGameObjectWithTag("Player");
+        player = target != null ? target.transform : null;
+        lostSightTimer = 0f;
+        lastKnownPosition = player != null ? player.position : animator.transform.position;
+        animator.SetBool("isAttacking", false);
     }
 
-    override public void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    public override void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        agent.SetDestination(player.position);
-        float distanceToPlayer = Vector3.Distance(animator.transform.position, player.position);
-
-        if (distanceToPlayer < attackRange)
+        if (player == null || agent == null || !agent.isOnNavMesh)
         {
-            animator.SetBool("isAttacking", true);
+            animator.SetBool("isChasing", false);
+            return;
         }
 
-        if (distanceToPlayer > chaseRange)
+        float distance = Vector3.Distance(animator.transform.position, player.position);
+        bool detected = HorrorEnemyPerception.CanSee(animator.transform, player, ChaseRange);
+        if (detected)
         {
+            lostSightTimer = 0f;
+            lastKnownPosition = player.position;
+        }
+        else lostSightTimer += Time.deltaTime;
+
+        agent.SetDestination(lastKnownPosition);
+        if (detected && distance < AttackRange)
+            animator.SetBool("isAttacking", true);
+
+        if (lostSightTimer >= SearchDuration)
+        {
+            animator.SetBool("isAttacking", false);
             animator.SetBool("isChasing", false);
         }
     }
 
-    override public void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        agent.SetDestination(agent.transform.position);
+        if (agent != null && agent.isOnNavMesh) agent.ResetPath();
     }
 }

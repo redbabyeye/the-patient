@@ -1,27 +1,29 @@
 using UnityEngine;
-using System.Collections;
+using UnityEngine.AI;
 
 public class EnemyKill : MonoBehaviour
 {
-    private UnityEngine.AI.NavMeshAgent agent;
-    private Animator animator;
+    private NavMeshAgent agent;
+    private bool killedPlayer;
 
     private void Awake()
     {
-        agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
-        animator = GetComponent<Animator>();
+        agent = GetComponent<NavMeshAgent>();
     }
 
     private void OnTriggerEnter(Collider other)
     {
-        if (!other.CompareTag("Player"))
-        {  
-            return;
+        if (killedPlayer) return;
+        PlayerDeathHandler player = other.GetComponentInParent<PlayerDeathHandler>();
+        if (player == null || !player.CompareTag("Player")) return;
+
+        killedPlayer = true;
+        player.Die();
+
+        if (agent != null && agent.isOnNavMesh)
+        {
+            agent.isStopped = true;
+            agent.velocity = Vector3.zero;
         }
-
-        other.GetComponent<PlayerDeathHandler>().Die();
-
-        agent.isStopped = true;
-        agent.velocity = Vector3.zero;
     }
 }

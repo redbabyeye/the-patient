@@ -1,52 +1,53 @@
-﻿using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class BatteryPickUp : MonoBehaviour
 {
     private bool inReach;
-
+    private bool collected;
     public GameObject pickUpText;
-    private GameObject flashlight;
-
+    private FlashlightAdvanced flashlight;
     public AudioSource pickUpSound;
 
-    void Start()
+    private void Start()
     {
-        inReach = false;
-        pickUpText.SetActive(false);
-        flashlight = GameObject.Find("flashlight");
+        if (pickUpText != null) pickUpText.SetActive(false);
+        var flashlightObject = GameObject.Find("flashlight");
+        if (flashlightObject != null) flashlight = flashlightObject.GetComponent<FlashlightAdvanced>();
+        if (flashlight == null) flashlight = FindObjectOfType<FlashlightAdvanced>();
     }
 
-    void OnTriggerEnter(Collider other)
+    private void OnTriggerEnter(Collider other)
     {
-        if (other.gameObject.tag == "Reach")
+        if (!collected && other.CompareTag("Reach"))
         {
             inReach = true;
-            pickUpText.SetActive(true);
-        }
-
-    }
-
-    void OnTriggerExit(Collider other)
-    {
-        if (other.gameObject.tag == "Reach")
-        {
-            inReach = false;
-            pickUpText.SetActive(false);
+            if (pickUpText != null) pickUpText.SetActive(true);
         }
     }
 
-    void Update()
+    private void OnTriggerExit(Collider other)
     {
-        if(Input.GetButtonDown("Interact") && inReach)
+        if (other.CompareTag("Reach"))
         {
-            flashlight.GetComponent<FlashlightAdvanced>().batteries += 1;
-            pickUpSound.Play();
             inReach = false;
-            pickUpText.SetActive(false);
-            Destroy(gameObject);
+            if (pickUpText != null) pickUpText.SetActive(false);
         }
-        
+    }
+
+    private void Update()
+    {
+        if (collected || !inReach || !Input.GetButtonDown("Interact")) return;
+        if (flashlight == null) flashlight = FindObjectOfType<FlashlightAdvanced>();
+        if (flashlight == null) return;
+
+        collected = true;
+        inReach = false;
+        flashlight.AddBattery();
+        if (pickUpText != null) pickUpText.SetActive(false);
+
+        // A 2D clip played by a separate source survives destruction of this pickup.
+        if (pickUpSound != null && pickUpSound.clip != null)
+            AudioSource.PlayClipAtPoint(pickUpSound.clip, transform.position, pickUpSound.volume);
+        Destroy(gameObject);
     }
 }

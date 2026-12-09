@@ -3,32 +3,21 @@ using UnityEngine;
 public class IdleBehaviour : StateMachineBehaviour
 {
     private float timer;
-    
-    Transform player;
-    private float chaseRange = 20;
-    
-    override public void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
-    {
-        timer = 0;
+    private Transform player;
+    private const float ChaseRange = 20f;
 
-        player = GameObject.FindGameObjectWithTag("Player").transform;
+    public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    {
+        timer = 0f;
+        GameObject target = GameObject.FindGameObjectWithTag("Player");
+        player = target != null ? target.transform : null;
     }
 
-
-    override public void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    public override void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
         timer += Time.deltaTime;
-        
-        if (timer > 5)
-        {
-            animator.SetBool("isPatrolling", true);
-        }
-
-        float distanceToPlayer = Vector3.Distance(animator.transform.position, player.position);
-
-        if (distanceToPlayer < chaseRange)
-        {
+        if (timer > 5f) animator.SetBool("isPatrolling", true);
+        if (player != null && HorrorEnemyPerception.CanSee(animator.transform, player, ChaseRange))
             animator.SetBool("isChasing", true);
-        }
     }
 }

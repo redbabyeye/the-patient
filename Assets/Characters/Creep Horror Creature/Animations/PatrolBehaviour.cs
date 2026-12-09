@@ -1,4 +1,3 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
@@ -6,51 +5,44 @@ using UnityEngine.AI;
 public class PatrolBehaviour : StateMachineBehaviour
 {
     private float timer;
-    List<Transform> patrolPoints = new List<Transform>();
-    NavMeshAgent agent;
-
+    private readonly List<Transform> patrolPoints = new List<Transform>();
+    private NavMeshAgent agent;
     private Transform player;
-    private float chaseRange = 20;
-    
-    override public void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    private const float ChaseRange = 20f;
+
+    public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        timer = 0;
-        Transform pointsObject = GameObject.FindGameObjectWithTag("Points").transform;
-
-        foreach (Transform point in pointsObject)
+        timer = 0f;
+        patrolPoints.Clear();
+        GameObject points = GameObject.FindGameObjectWithTag("Points");
+        if (points != null)
         {
-            patrolPoints.Add(point);
+            foreach (Transform point in points.transform)
+                if (point != null) patrolPoints.Add(point);
         }
-
         agent = animator.GetComponent<NavMeshAgent>();
-        agent.SetDestination(patrolPoints[0].position);
-
-        player = GameObject.FindGameObjectWithTag("Player").transform;
+        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        player = playerObject != null ? playerObject.transform : null;
+        if (agent != null && agent.isOnNavMesh && patrolPoints.Count > 0)
+            agent.SetDestination(patrolPoints[0].position);
     }
 
-    override public void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    public override void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        if (agent.remainingDistance <= agent.stoppingDistance)
-        {
+        if (agent != null && agent.isOnNavMesh && patrolPoints.Count > 0
+            && !agent.pathPending && agent.remainingDistance <= agent.stoppingDistance)
             agent.SetDestination(patrolPoints[Random.Range(0, patrolPoints.Count)].position);
-        }
 
         timer += Time.deltaTime;
+        if (timer > 60f) animator.SetBool("isPatrolling", false);
 
-        if (timer > 60)
-        {
-            animator.SetBool("isPatrolling", false);
-        }
-
-        float distanceToPlayer = Vector3.Distance(animator.transform.position, player.position);
-        if (distanceToPlayer < chaseRange)
-        {
+        if (player != null && Vector3.Distance(animator.transform.position, player.position) < ChaseRange
+            && HorrorEnemyPerception.CanSee(animator.transform, player, ChaseRange))
             animator.SetBool("isChasing", true);
-        }
     }
-    
-    override public void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+
+    public override void OnStateExit(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        agent.SetDestination(agent.transform.position);
+        if (agent != null && agent.isOnNavMesh) agent.ResetPath();
     }
 }

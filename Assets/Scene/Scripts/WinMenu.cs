@@ -5,16 +5,15 @@ public class WinMenu : MonoBehaviour
 {
     public void RestartGame()
     {
-        Time.timeScale = 1f; 
+        Time.timeScale = 1f;
+        if (PlayerInventory.Instance != null) PlayerInventory.Instance.ResetInventory();
         SceneManager.LoadScene("MainMenu");
     }
 
     public void QuitGame()
     {
-        Debug.Log("Выход из игры");
+        Time.timeScale = 1f;
         Application.Quit();
-
-        // Для редактора Unity:
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #endif
