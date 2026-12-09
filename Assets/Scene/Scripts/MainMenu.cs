@@ -4,18 +4,31 @@ using UnityEngine.SceneManagement;
 
 public class MainMenu : MonoBehaviour
 {
-    [SerializeField] Animator animator;
+    [SerializeField] private Animator animator;
+    private bool starting;
+
+    private void Start()
+    {
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        if (PlayerInventory.Instance != null) PlayerInventory.Instance.ResetInventory();
+    }
 
     public void StartFirstLevel()
     {
+        if (starting) return;
+        starting = true;
         StartCoroutine(LoadFirstLevel());
     }
 
     private IEnumerator LoadFirstLevel()
     {
-        animator.SetTrigger("End");
-        yield return new WaitForSeconds(1);
+        if (animator != null)
+        {
+            animator.SetTrigger("End");
+            yield return new WaitForSecondsRealtime(1f);
+        }
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex + 1);
-        animator.SetTrigger("Start");
     }
 }
