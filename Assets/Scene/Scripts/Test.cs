@@ -42,9 +42,8 @@ public class Test : MonoBehaviour
     private void Update()
     {
         bool canInteract = !isDoorOpen && IsLookingAtDoor();
-        if (pickUpText != null) pickUpText.SetActive(canInteract);
-        if (noKeyText != null)
-            noKeyText.SetActive(canInteract && (PlayerInventory.Instance == null || PlayerInventory.Instance.keys <= 0));
+        InteractionHint.Set(this, pickUpText, canInteract);
+        InteractionHint.Set(this, noKeyText, canInteract && (PlayerInventory.Instance == null || PlayerInventory.Instance.keys <= 0));
 
         if (canInteract && Input.GetButtonDown("Interact")
             && PlayerInventory.Instance != null && PlayerInventory.Instance.UseKey())
@@ -61,7 +60,7 @@ public class Test : MonoBehaviour
 
     private void HideHints()
     {
-        if (pickUpText != null) pickUpText.SetActive(false);
-        if (noKeyText != null) noKeyText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
+        InteractionHint.Set(this, noKeyText, false);
     }
 }

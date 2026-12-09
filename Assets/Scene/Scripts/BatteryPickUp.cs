@@ -10,7 +10,7 @@ public class BatteryPickUp : MonoBehaviour
 
     private void Start()
     {
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
         var flashlightObject = GameObject.Find("flashlight");
         if (flashlightObject != null) flashlight = flashlightObject.GetComponent<FlashlightAdvanced>();
         if (flashlight == null) flashlight = FindObjectOfType<FlashlightAdvanced>();
@@ -21,7 +21,7 @@ public class BatteryPickUp : MonoBehaviour
         if (!collected && other.CompareTag("Reach"))
         {
             inReach = true;
-            if (pickUpText != null) pickUpText.SetActive(true);
+            InteractionHint.Set(this, pickUpText, true);
         }
     }
 
@@ -30,7 +30,7 @@ public class BatteryPickUp : MonoBehaviour
         if (other.CompareTag("Reach"))
         {
             inReach = false;
-            if (pickUpText != null) pickUpText.SetActive(false);
+            InteractionHint.Set(this, pickUpText, false);
         }
     }
 
@@ -43,11 +43,16 @@ public class BatteryPickUp : MonoBehaviour
         collected = true;
         inReach = false;
         flashlight.AddBattery();
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
 
         // A 2D clip played by a separate source survives destruction of this pickup.
         if (pickUpSound != null && pickUpSound.clip != null)
             AudioSource.PlayClipAtPoint(pickUpSound.clip, transform.position, pickUpSound.volume);
         Destroy(gameObject);
+    }
+    private void OnDisable()
+    {
+        inReach = false;
+        InteractionHint.Set(this, pickUpText, false);
     }
 }

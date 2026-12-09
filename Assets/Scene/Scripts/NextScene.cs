@@ -16,13 +16,13 @@ public class NextScene : MonoBehaviour
     private void Start()
     {
         playerCamera = Camera.main;
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
     }
 
     private void Update()
     {
         bool lookingAtExit = IsLookingAtExit();
-        if (pickUpText != null) pickUpText.SetActive(lookingAtExit);
+        InteractionHint.Set(this, pickUpText, lookingAtExit);
         if (lookingAtExit && (Input.GetKeyDown(KeyCode.E) || Input.GetButtonDown("Interact")))
             LoadScene("Level2");
     }
@@ -39,6 +39,6 @@ public class NextScene : MonoBehaviour
 
     private void OnDisable()
     {
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
     }
 }

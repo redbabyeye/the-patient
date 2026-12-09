@@ -12,18 +12,18 @@ public class OpenWinScreen : MonoBehaviour
     private void Start()
     {
         playerCamera = Camera.main;
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
     }
 
     private void Update()
     {
         bool lookingAtExit = !completed && IsLookingAtExit();
-        if (pickUpText != null) pickUpText.SetActive(lookingAtExit);
+        InteractionHint.Set(this, pickUpText, lookingAtExit);
         if (!lookingAtExit || !(Input.GetKeyDown(KeyCode.E) || Input.GetButtonDown("Interact"))) return;
         if (winMenu == null) return;
 
         completed = true;
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
         winMenu.SetActive(true);
         Time.timeScale = 0f;
         Cursor.lockState = CursorLockMode.None;
@@ -43,6 +43,6 @@ public class OpenWinScreen : MonoBehaviour
 
     private void OnDisable()
     {
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
     }
 }

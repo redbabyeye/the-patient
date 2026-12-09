@@ -9,7 +9,7 @@ public class KeysPickUp : MonoBehaviour
 
     private void Start()
     {
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
     }
 
     private void OnTriggerEnter(Collider other)
@@ -17,7 +17,7 @@ public class KeysPickUp : MonoBehaviour
         if (!collected && other.CompareTag("Reach"))
         {
             inReach = true;
-            if (pickUpText != null) pickUpText.SetActive(true);
+            InteractionHint.Set(this, pickUpText, true);
         }
     }
 
@@ -26,7 +26,7 @@ public class KeysPickUp : MonoBehaviour
         if (other.CompareTag("Reach"))
         {
             inReach = false;
-            if (pickUpText != null) pickUpText.SetActive(false);
+            InteractionHint.Set(this, pickUpText, false);
         }
     }
 
@@ -38,9 +38,14 @@ public class KeysPickUp : MonoBehaviour
         collected = true;
         inReach = false;
         PlayerInventory.Instance.AddKey();
-        if (pickUpText != null) pickUpText.SetActive(false);
+        InteractionHint.Set(this, pickUpText, false);
         if (pickUpSound != null && pickUpSound.clip != null)
             AudioSource.PlayClipAtPoint(pickUpSound.clip, transform.position, pickUpSound.volume);
         Destroy(gameObject);
+    }
+    private void OnDisable()
+    {
+        inReach = false;
+        InteractionHint.Set(this, pickUpText, false);
     }
 }

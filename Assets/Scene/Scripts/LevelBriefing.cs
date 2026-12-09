@@ -103,7 +103,7 @@ public sealed class LevelBriefing : MonoBehaviour
             GUI.color = Color.white;
             if (briefing)
                 DrawBriefing(width, height);
-            else
+            else if (!LevelMinimap.IsExpanded)
                 DrawObjective(width);
         }
         finally
@@ -170,7 +170,7 @@ public sealed class LevelBriefing : MonoBehaviour
         GUI.Label(new Rect(x + 32, y + 286, 310, 28), "Shift  —  бег   /   Space  —  прыжок", body);
         GUI.Label(new Rect(x + 365, y + 286, 300, 28), "R  —  использовать батарейку", body);
         GUI.Label(new Rect(x + 32, y + 326, w - 64, 45),
-            "Совет: смотри прямо на дверь, чтобы открыть её. Береги заряд фонарика. F1 — повторить подсказки в игре.", small);
+            "Совет: смотри прямо на дверь. Береги заряд фонарика. M — карта, F1 — подсказки.", small);
 
         if (GUI.Button(new Rect(x + 32, y + 382, w - 64, 44), "НАЧАТЬ ИГРУ", button))
         {
@@ -200,7 +200,7 @@ public sealed class LevelBriefing : MonoBehaviour
         {
             Fill(new Rect(x + 17, y + 89, w - 34, 1f), new Color(1f, 1f, 1f, 0.15f));
             GUI.Label(new Rect(x + 17, y + 100, w - 34, 105),
-                "WASD — движение  /  мышь — обзор\nShift — бег  /  Space — прыжок\nE — взаимодействие\nF — фонарик  /  R — батарейка\nИзбегай монстра и экономь заряд.", small);
+                "WASD — движение  /  мышь — обзор\nShift — бег  /  Space — прыжок\nE — взаимодействие\nF — фонарик  /  R — батарейка\nM — карта  /  Береги заряд.", small);
             GUI.Label(new Rect(x + 17, y + 205, w - 34, 20), "F1 — скрыть справку", small);
         }
         else
