@@ -1,47 +1,44 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 public class NextScene : MonoBehaviour
 {
-    private Transform player;
+    private Camera playerCamera;
     public float interactionDistance = 3f;
-    private bool isDoorOpen = false;
     public GameObject pickUpText;
 
     public void LoadScene(string sceneName)
     {
+        Time.timeScale = 1f;
         SceneManager.LoadScene(sceneName);
     }
 
-    void Start()
+    private void Start()
     {
-        player = Camera.main.transform;
-        pickUpText.SetActive(false);
+        playerCamera = Camera.main;
+        if (pickUpText != null) pickUpText.SetActive(false);
     }
 
-
-    void OnMouseOver()
+    private void Update()
     {
-        float distance = Vector3.Distance(transform.position, player.position);
-        if (distance <= interactionDistance)
-        {
-            if (!isDoorOpen)
-            {
-                pickUpText.SetActive(true);
-
-            }
-            if (Input.GetKeyDown(KeyCode.E))
-            {
-                LoadScene("Level2");
-            }
-
-        }
+        bool lookingAtExit = IsLookingAtExit();
+        if (pickUpText != null) pickUpText.SetActive(lookingAtExit);
+        if (lookingAtExit && (Input.GetKeyDown(KeyCode.E) || Input.GetButtonDown("Interact")))
+            LoadScene("Level2");
     }
 
-    void OnMouseExit()
+    private bool IsLookingAtExit()
     {
-        pickUpText.SetActive(false);
+        if (playerCamera == null) playerCamera = Camera.main;
+        if (playerCamera == null) return false;
+        RaycastHit hit;
+        if (!Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
+            out hit, interactionDistance, ~0, QueryTriggerInteraction.Ignore)) return false;
+        return hit.transform == transform || hit.transform.IsChildOf(transform);
+    }
+
+    private void OnDisable()
+    {
+        if (pickUpText != null) pickUpText.SetActive(false);
     }
 }
