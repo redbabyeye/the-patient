@@ -1,23 +1,19 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class AttackBehaviour : StateMachineBehaviour
 {
-    Transform player;
-    
-    override public void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    private Transform player;
+    private const float ExitRange = 4f;
+
+    public override void OnStateEnter(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        player = GameObject.FindGameObjectWithTag("Player").transform;
+        GameObject target = GameObject.FindGameObjectWithTag("Player");
+        player = target != null ? target.transform : null;
     }
 
-    override public void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
+    public override void OnStateUpdate(Animator animator, AnimatorStateInfo stateInfo, int layerIndex)
     {
-        float distanceToPlayer = Vector3.Distance(animator.transform.position, player.position);
-
-        if (distanceToPlayer > 3)
-        {
+        if (player == null || Vector3.Distance(animator.transform.position, player.position) > ExitRange)
             animator.SetBool("isAttacking", false);
-        }
     }
 }
