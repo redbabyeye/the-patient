@@ -19,7 +19,11 @@ public class MainMenu : MonoBehaviour
     {
         if (starting) return;
         starting = true;
-        StartCoroutine(LoadFirstLevel());
+        LevelBriefing.ShowBeforeStart(() =>
+        {
+            if (this != null && isActiveAndEnabled)
+                StartCoroutine(LoadFirstLevel());
+        });
     }
 
     private IEnumerator LoadFirstLevel()
