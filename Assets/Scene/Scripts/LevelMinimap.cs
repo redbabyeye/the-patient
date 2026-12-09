@@ -26,8 +26,11 @@ public sealed class LevelMinimap : MonoBehaviour
         public MonoBehaviour target;
         public string label;
         public Kind kind;
+        public Vector3 initialPosition;
         public bool Alive => target != null && target.isActiveAndEnabled;
-        public Vector3 Position => target.transform.position;
+        public bool VisibleOnMap => Alive && (!(target is Test door) || !door.IsOpen);
+        public Vector3 Position => kind == Kind.Door || kind == Kind.Exit
+            ? initialPosition : target.transform.position;
     }
 
     private readonly List<Marker> markers = new List<Marker>();
@@ -134,7 +137,7 @@ public sealed class LevelMinimap : MonoBehaviour
     private void AddMarker(MonoBehaviour target, string label, Kind kind)
     {
         if (target != null && target.isActiveAndEnabled)
-            markers.Add(new Marker { target = target, label = label, kind = kind });
+            markers.Add(new Marker { target = target, label = label, kind = kind, initialPosition = target.transform.position });
     }
 
     private void BuildPlan()
@@ -142,6 +145,7 @@ public sealed class LevelMinimap : MonoBehaviour
         // The project uses ProBuilder-generated Cube mesh colliders for its
         // architecture. Ignore furniture, enemies, ceiling and floor meshes.
         List<MeshCollider> walls = new List<MeshCollider>();
+        List<MeshCollider> floors = new List<MeshCollider>();
         Vector2 min = firstLevel ? new Vector2(60f, 5f) : new Vector2(6.32f, 47.18f);
         Vector2 max = min;
         foreach (MeshCollider collider in FindObjectsOfType<MeshCollider>())
@@ -150,10 +154,15 @@ public sealed class LevelMinimap : MonoBehaviour
                 || !collider.name.StartsWith("Cube", StringComparison.Ordinal)) continue;
 
             Bounds b = collider.bounds;
-            if (b.min.y >= SliceHeight || b.max.y <= SliceHeight || b.size.y < 2f)
-                continue;
+            // Both gameplay scenes have floor surfaces around world Y=0.
+            // Include the actual floor mesh, not just wall extents, so empty
+            // outside space is distinguishable from playable corridors.
+            bool floor = b.max.y >= -0.25f && b.max.y <= 1.5f;
+            bool wall = b.min.y < SliceHeight && b.max.y > SliceHeight && b.size.y >= 2f;
+            if (!floor && !wall) continue;
 
-            walls.Add(collider);
+            if (floor) floors.Add(collider);
+            if (wall) walls.Add(collider);
             Include(ref min, ref max, b.min);
             Include(ref min, ref max, b.max);
         }
@@ -167,9 +176,13 @@ public sealed class LevelMinimap : MonoBehaviour
         worldRect = new Rect(center.x - span * 0.5f, center.y - span * 0.5f, span, span);
 
         Color32[] pixels = new Color32[Resolution * Resolution];
-        Color32 background = new Color32(14, 24, 29, 255);
-        Color32 wallColor = new Color32(113, 139, 142, 255);
+        Color32 background = new Color32(8, 15, 19, 255);
+        Color32 floorColor = new Color32(33, 48, 54, 255);
+        Color32 wallColor = new Color32(145, 169, 171, 255);
         for (int i = 0; i < pixels.Length; i++) pixels[i] = background;
+
+        foreach (MeshCollider collider in floors)
+            DrawFloor(collider, pixels, floorColor);
 
         foreach (MeshCollider collider in walls)
         {
@@ -190,6 +203,66 @@ public sealed class LevelMinimap : MonoBehaviour
         Vector2 v = new Vector2(p.x, p.z);
         min = Vector2.Min(min, v);
         max = Vector2.Max(max, v);
+    }
+
+    private void DrawFloor(MeshCollider collider, Color32[] pixels, Color32 color)
+    {
+        Mesh mesh = collider.sharedMesh;
+        if (mesh == null || !mesh.isReadable) return;
+        try
+        {
+            Vector3[] vertices = mesh.vertices;
+            int[] triangles = mesh.triangles;
+            float top = collider.bounds.max.y;
+            for (int i = 0; i < vertices.Length; i++)
+                vertices[i] = collider.transform.TransformPoint(vertices[i]);
+            for (int i = 0; i + 2 < triangles.Length; i += 3)
+            {
+                Vector3 a = vertices[triangles[i]];
+                Vector3 b = vertices[triangles[i + 1]];
+                Vector3 c = vertices[triangles[i + 2]];
+                if (Mathf.Abs(a.y - top) > 0.12f || Mathf.Abs(b.y - top) > 0.12f
+                    || Mathf.Abs(c.y - top) > 0.12f) continue;
+                RasterTriangle(Pixel(a), Pixel(b), Pixel(c), pixels, color);
+            }
+        }
+        catch (UnityException)
+        {
+            // Keep unknown floor geometry dark rather than inventing walkable space.
+        }
+    }
+
+    private Vector2 Pixel(Vector3 point)
+    {
+        return new Vector2(
+            Mathf.InverseLerp(worldRect.xMin, worldRect.xMax, point.x) * (Resolution - 1),
+            Mathf.InverseLerp(worldRect.yMin, worldRect.yMax, point.z) * (Resolution - 1));
+    }
+
+    private static float Edge(Vector2 a, Vector2 b, Vector2 p)
+    {
+        return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+    }
+
+    private static void RasterTriangle(Vector2 a, Vector2 b, Vector2 c, Color32[] pixels, Color32 color)
+    {
+        float area = Edge(a, b, c);
+        if (Mathf.Abs(area) < 0.001f) return;
+        int minX = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.x, b.x, c.x)), 0, Resolution - 1);
+        int maxX = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.x, b.x, c.x)), 0, Resolution - 1);
+        int minY = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a.y, b.y, c.y)), 0, Resolution - 1);
+        int maxY = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a.y, b.y, c.y)), 0, Resolution - 1);
+        for (int y = minY; y <= maxY; y++)
+        {
+            for (int x = minX; x <= maxX; x++)
+            {
+                Vector2 p = new Vector2(x, y);
+                float e1 = Edge(a, b, p), e2 = Edge(b, c, p), e3 = Edge(c, a, p);
+                bool negative = e1 < -0.001f || e2 < -0.001f || e3 < -0.001f;
+                bool positive = e1 > 0.001f || e2 > 0.001f || e3 > 0.001f;
+                if (!(negative && positive)) pixels[y * Resolution + x] = color;
+            }
+        }
     }
 
     private bool SliceMesh(MeshCollider collider, Color32[] pixels, Color32 color)
@@ -354,7 +427,7 @@ public sealed class LevelMinimap : MonoBehaviour
         DrawPlan(new Rect(x + 10, y + 30, side, side));
         Legend(x + 10, y + side + 34, KeyColor, "Ключ");
         Legend(x + 91, y + side + 34, BatteryColor, "Батарейка");
-        Legend(x + 10, y + side + 49, DoorColor, "Дверь");
+        Legend(x + 10, y + side + 49, DoorColor, "Закрыта");
         Legend(x + 91, y + side + 49, ExitColor, "Выход");
     }
 
@@ -374,7 +447,7 @@ public sealed class LevelMinimap : MonoBehaviour
         GUI.Label(new Rect(left, y + 42, 220, 22), "ОБОЗНАЧЕНИЯ", title);
         Legend(left, y + 75, KeyColor, "Ключ");
         Legend(left, y + 100, BatteryColor, "Батарейка");
-        Legend(left, y + 125, DoorColor, "Дверь");
+        Legend(left, y + 125, DoorColor, "Закрытая дверь");
         Legend(left, y + 150, ExitColor, "Выход");
         Legend(left, y + 175, PlayerColor, "Ты / направление");
         GUI.Label(new Rect(left, y + 210, 218, 18), "Вверх карты: +Z", small);
@@ -444,7 +517,7 @@ public sealed class LevelMinimap : MonoBehaviour
         float markerSize = expanded ? 9f : 7f;
         foreach (Marker marker in markers)
         {
-            if (!marker.Alive) continue;
+            if (!marker.VisibleOnMap) continue;
             Vector2 point = Project(marker.Position, map);
             DrawMapMarker(map, point, markerSize, MarkerColor(marker.kind));
         }

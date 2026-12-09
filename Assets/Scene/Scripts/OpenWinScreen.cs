@@ -9,6 +9,11 @@ public class OpenWinScreen : MonoBehaviour
     public GameObject winMenu;
     public SFPSC_FPSCamera camera;
 
+    private void Awake()
+    {
+        if (isActiveAndEnabled) DoorPhysics.Prepare(transform);
+    }
+
     private void Start()
     {
         playerCamera = Camera.main;
@@ -34,11 +39,7 @@ public class OpenWinScreen : MonoBehaviour
     private bool IsLookingAtExit()
     {
         if (playerCamera == null) playerCamera = Camera.main;
-        if (playerCamera == null) return false;
-        RaycastHit hit;
-        if (!Physics.Raycast(playerCamera.transform.position, playerCamera.transform.forward,
-            out hit, interactionDistance, ~0, QueryTriggerInteraction.Ignore)) return false;
-        return hit.transform == transform || hit.transform.IsChildOf(transform);
+        return DoorPhysics.IsAimedAt(transform, playerCamera, interactionDistance);
     }
 
     private void OnDisable()
